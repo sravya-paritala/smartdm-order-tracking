@@ -71,6 +71,61 @@ const buildMonthlyTrend = (rows = []) => {
 
 const normalize = (value) => String(value || '').toLowerCase().trim();
 
+const buildSalesForecast = (monthlySalesTrend = []) => {
+  const points = monthlySalesTrend.filter((item) => Number(item.value || 0) >= 0);
+  const n = points.length;
+
+  if (n < 2) {
+    return {
+      model: 'Linear Regression',
+      basedOnMonths: n,
+      predictionMonth: null,
+      predictedSales: 0,
+      trend: 'Insufficient data',
+      confidence: 'Low',
+      note: 'Add at least 2 months of order data for ML forecasting.',
+    };
+  }
+
+  let sumX = 0;
+  let sumY = 0;
+  let sumXY = 0;
+  let sumX2 = 0;
+
+  points.forEach((point, index) => {
+    const x = index;
+    const y = Number(point.value || 0);
+    sumX += x;
+    sumY += y;
+    sumXY += x * y;
+    sumX2 += x * x;
+  });
+
+  const denominator = n * sumX2 - sumX * sumX;
+  const slope = denominator === 0 ? 0 : (n * sumXY - sumX * sumY) / denominator;
+  const intercept = (sumY - slope * sumX) / n;
+  const rawPrediction = slope * n + intercept;
+  const predictedSales = Number(Math.max(rawPrediction, 0).toFixed(2));
+
+  const avgSales = sumY / n;
+  const errorProxy = avgSales > 0 ? Math.min(Math.abs(slope) / avgSales, 1) : 1;
+  const confidence = n >= 5 && errorProxy < 0.4 ? 'Medium' : 'Low';
+  const trend = slope > 0.01 ? 'Upward' : slope < -0.01 ? 'Downward' : 'Stable';
+
+  const predictionDate = new Date();
+  predictionDate.setMonth(predictionDate.getMonth() + 1, 1);
+
+  return {
+    model: 'Linear Regression',
+    basedOnMonths: n,
+    predictionMonth: predictionDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }),
+    predictedSales,
+    trend,
+    confidence,
+    note: 'Simple ML estimate using monthly sales history.',
+  };
+};
+
 const getDashboard = async (req, res) => {
   const now = new Date();
   const todayStart = startOfDay(now);
@@ -241,6 +296,9 @@ const getRevenue = async (req, res) => {
     }
   });
 
+  const monthlySalesTrend = buildMonthlyTrend(monthlyRows);
+  const mlForecast = buildSalesForecast(monthlySalesTrend);
+
   return res.json({
     totalInvestment: Number(totalInvestment.toFixed(2)),
     totalSales: Number(totalSales.toFixed(2)),
@@ -249,7 +307,8 @@ const getRevenue = async (req, res) => {
     pendingPayments: Number(pendingPayments.toFixed(2)),
     remainingStockValue: Number(remainingStockValue.toFixed(2)),
     recoveredPercent: Number(recoveredPercent.toFixed(2)),
-    monthlySalesTrend: buildMonthlyTrend(monthlyRows),
+    monthlySalesTrend,
+    mlForecast,
     paymentDoughnut,
     orderStatusSummary: Object.entries(statusMap).map(([label, value]) => ({ label, value })),
     bestSellingProduct,
