@@ -1,0 +1,14 @@
+{
+  "name": "smartdm-order-tracking",
+  "private": true,
+  "version": "1.0.0",
+  "workspaces": [
+    "server",
+    "mobile"
+  ],
+  "scripts": {
+    "server": "npm --workspace server run dev",
+    "mobile": "npm --workspace mobile start",
+    "install:all": "npm install --workspaces"
+  }
+}

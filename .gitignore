@@ -1,0 +1,10 @@
+node_modules
+.env
+server/.env
+mobile/.env
+.DS_Store
+npm-debug.log*
+yarn-error.log*
+mobile/.expo
+mobile/.expo-shared
+.expo
